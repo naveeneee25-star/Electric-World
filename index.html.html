@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Circuit Quest — Electronics Adventure</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0e1a;
+  --surface: #111827;
+  --surface2: #1a2235;
+  --border: rgba(255,255,255,0.08);
+  --border2: rgba(255,255,255,0.15);
+  --accent: #3b82f6;
+  --accent2: #22d3ee;
+  --gold: #f59e0b;
+  --green: #10b981;
+  --red: #ef4444;
+  --orange: #f97316;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --dim: #475569;
+  --mono: 'Space Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;overflow-x:hidden}
+
+/* ─── SCANLINE OVERLAY ─── */
+body::before{content:'';position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);pointer-events:none;z-index:9999}
+
+/* ─── PARTICLE CANVAS ─── */
+#particles{position:fixed;inset:0;pointer-events:none;z-index:0}
+
+/* ─── SCREENS ─── */
+.screen{display:none;position:relative;z-index:1;min-height:100vh}
+.screen.active{display:flex;flex-direction:column}
+
+/* ─── HOME SCREEN ─── */
+#home{align-items:center;justify-content:center;padding:2rem}
+.home-inner{text-align:center;max-width:700px;width:100%}
+.logo-icon{font-size:72px;line-height:1;margin-bottom:1rem;filter:drop-shadow(0 0 24px rgba(59,130,246,0.6))}
+.logo-title{font-family:var(--mono);font-size:clamp(2rem,6vw,4rem);font-weight:700;letter-spacing:-2px;background:linear-gradient(135deg,#3b82f6,#22d3ee,#a78bfa);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:.5rem}
+.logo-sub{font-size:1.1rem;color:var(--muted);margin-bottom:.5rem;letter-spacing:.05em}
+.logo-tagline{font-family:var(--mono);font-size:.75rem;color:var(--dim);letter-spacing:.15em;text-transform:uppercase;margin-bottom:3rem}
+.home-cards{display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:2.5rem}
+@media(max-width:560px){.home-cards{grid-template-columns:1fr}}
+.mode-card{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:2rem 1.5rem;cursor:pointer;transition:all .25s;position:relative;overflow:hidden;text-align:left}
+.mode-card::before{content:'';position:absolute;inset:0;opacity:0;transition:opacity .25s}
+.mode-card.quest::before{background:radial-gradient(circle at 30% 50%,rgba(59,130,246,.12),transparent 70%)}
+.mode-card.builder::before{background:radial-gradient(circle at 70% 50%,rgba(34,211,238,.12),transparent 70%)}
+.mode-card:hover{border-color:rgba(255,255,255,.3);transform:translateY(-4px)}
+.mode-card:hover::before{opacity:1}
+.mode-card:active{transform:translateY(-1px)}
+.card-icon{font-size:2.5rem;margin-bottom:1rem;display:block}
+.card-title{font-family:var(--mono);font-size:1.3rem;font-weight:700;margin-bottom:.5rem;color:var(--text)}
+.card-desc{font-size:.9rem;color:var(--muted);line-height:1.6;margin-bottom:1.2rem}
+.card-meta{display:flex;gap:.5rem;flex-wrap:wrap}
+.pill{font-size:.7rem;padding:3px 10px;border-radius:20px;font-weight:500;font-family:var(--mono)}
+.pill-blue{background:rgba(59,130,246,.2);color:#93c5fd;border:1px solid rgba(59,130,246,.3)}
+.pill-cyan{background:rgba(34,211,238,.2);color:#67e8f9;border:1px solid rgba(34,211,238,.3)}
+.pill-gold{background:rgba(245,158,11,.2);color:#fcd34d;border:1px solid rgba(245,158,11,.3)}
+.pill-green{background:rgba(16,185,129,.2);color:#6ee7b7;border:1px solid rgba(16,185,129,.3)}
+.card-arrow{position:absolute;top:1.5rem;right:1.5rem;font-size:1.2rem;color:var(--dim);transition:all .25s}
+.mode-card:hover .card-arrow{color:var(--accent);transform:translate(3px,-3px)}
+.home-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;max-width:400px;margin:0 auto}
+.stat-chip{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.75rem;text-align:center}
+.stat-num{font-family:var(--mono);font-size:1.4rem;font-weight:700;color:var(--accent2)}
+.stat-lbl{font-size:.7rem;color:var(--dim);letter-spacing:.05em;text-transform:uppercase;margin-top:2px}
+
+/* ─── COMMON GAME CHROME ─── */
+.topbar{display:flex;align-items:center;gap:12px;padding:.75rem 1.25rem;background:var(--surface);border-bottom:1px solid var(--border);flex-shrink:0;flex-wrap:wrap}
+.back-btn{font-family:var(--mono);font-size:.75rem;padding:6px 14px;border:1px solid var(--border2);border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;transition:all .2s;letter-spacing:.05em}
+.back-btn:hover{border-color:var(--accent);color:var(--accent)}
+.game-title{font-family:var(--mono);font-size:.9rem;font-weight:700;color:var(--text);letter-spacing:.05em}
+.topbar-xp{font-family:var(--mono);font-size:.8rem;color:var(--gold);margin-left:auto}
+.topbar-streak{font-family:var(--mono);font-size:.8rem;color:var(--orange)}
+.topbar-lvl{font-family:var(--mono);font-size:.8rem;color:var(--accent2)}
+
+/* ─── BUTTONS ─── */
+.btn{padding:8px 18px;border-radius:8px;font-family:var(--sans);font-size:.875rem;font-weight:500;cursor:pointer;transition:all .2s;border:1px solid var(--border2);background:transparent;color:var(--text)}
+.btn:hover{background:rgba(255,255,255,.06)}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-primary:hover{background:#2563eb}
+.btn-danger{background:var(--red);border-color:var(--red);color:#fff}
+.btn-danger:hover{background:#dc2626}
+.btn-sm{padding:5px 12px;font-size:.8rem;border-radius:6px}
+
+/* ─── BADGES ─── */
+.badge{display:inline-block;font-size:.7rem;padding:3px 9px;border-radius:5px;font-weight:500;font-family:var(--mono)}
+.badge-easy{background:rgba(16,185,129,.2);color:#6ee7b7}
+.badge-med{background:rgba(245,158,11,.2);color:#fcd34d}
+.badge-hard{background:rgba(239,68,68,.2);color:#fca5a5}
+.badge-info{background:rgba(59,130,246,.2);color:#93c5fd}
+.badge-ok{background:rgba(16,185,129,.2);color:#6ee7b7}
+.badge-warn{background:rgba(245,158,11,.2);color:#fcd34d}
+.badge-err{background:rgba(239,68,68,.2);color:#fca5a5}
+
+/* ════════════════════════════════
+   CIRCUIT QUEST
+════════════════════════════════ */
+#quest{padding:0}
+.quest-inner{flex:1;display:flex;flex-direction:column}
+
+/* world map */
+#q-worlds{padding:1.5rem;flex:1}
+.worlds-title{font-family:var(--mono);font-size:1rem;color:var(--muted);margin-bottom:1.25rem;letter-spacing:.08em;text-transform:uppercase}
+.world-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:1rem}
+.world-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.25rem;cursor:pointer;transition:all .2s;position:relative;overflow:hidden}
+.world-card:hover:not(.locked){border-color:rgba(255,255,255,.25);transform:translateY(-3px)}
+.world-card.locked{opacity:.45;cursor:default}
+.world-card.done{border-color:rgba(16,185,129,.4)}
+.world-card.done::after{content:'✓';position:absolute;top:.75rem;right:.75rem;font-size:.75rem;color:var(--green);font-family:var(--mono)}
+.wc-icon{font-size:2rem;margin-bottom:.75rem}
+.wc-title{font-family:var(--mono);font-size:.9rem;font-weight:700;margin-bottom:.25rem}
+.wc-sub{font-size:.8rem;color:var(--muted);margin-bottom:.75rem}
+
+/* story screen */
+#q-story{padding:1.5rem;flex:1;max-width:680px;width:100%;margin:0 auto}
+.story-art{width:100%;height:140px;border-radius:12px;background:var(--surface2);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:5rem;margin-bottom:1.25rem}
+.story-box{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:8px;padding:1rem 1.25rem;font-size:.95rem;line-height:1.7;color:var(--text);margin-bottom:1.25rem}
+.story-btns{display:flex;gap:.75rem;flex-wrap:wrap}
+
+/* question screen */
+#q-question{padding:1.5rem;flex:1;max-width:680px;width:100%;margin:0 auto}
+.q-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:.75rem}
+.q-prog{font-family:var(--mono);font-size:.75rem;color:var(--dim)}
+.progress-track{height:4px;background:var(--surface2);border-radius:2px;margin-bottom:1.25rem;overflow:hidden}
+.progress-fill{height:100%;background:var(--accent);border-radius:2px;transition:width .4s}
+.q-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:1.5rem}
+.q-ctx{font-size:.8rem;color:var(--dim);font-family:var(--mono);margin-bottom:.5rem}
+.q-text{font-size:1rem;font-weight:500;line-height:1.5;margin-bottom:1.25rem;color:var(--text)}
+.opt-btn{display:block;width:100%;text-align:left;padding:12px 16px;margin:8px 0;border:1px solid var(--border2);border-radius:8px;background:transparent;color:var(--text);font-size:.875rem;cursor:pointer;transition:all .18s;font-family:var(--sans)}
+.opt-btn:hover:not(:disabled){border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.04)}
+.opt-btn.correct{background:rgba(16,185,129,.15);border-color:#10b981;color:#6ee7b7}
+.opt-btn.wrong{background:rgba(239,68,68,.12);border-color:#ef4444;color:#fca5a5}
+.opt-btn:disabled{cursor:default}
+.fb-box{padding:12px 16px;border-radius:8px;margin:10px 0;font-size:.875rem;line-height:1.6}
+.fb-ok{background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);color:#a7f3d0}
+.fb-err{background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.3);color:#fca5a5}
+
+/* complete screen */
+#q-complete{padding:2rem;flex:1;align-items:center;justify-content:center;display:flex;flex-direction:column;text-align:center;max-width:480px;margin:0 auto;width:100%}
+.complete-icon{font-size:5rem;margin-bottom:1rem;filter:drop-shadow(0 0 20px rgba(245,158,11,.5))}
+.complete-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;margin:1.5rem 0;width:100%}
+.cs-box{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:.875rem}
+.cs-val{font-family:var(--mono);font-size:1.4rem;font-weight:700;color:var(--accent2)}
+.cs-lbl{font-size:.7rem;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;margin-top:3px}
+
+/* ════════════════════════════════
+   CIRCUIT BUILDER
+════════════════════════════════ */
+#builder{padding:0}
+.builder-inner{flex:1;display:flex;flex-direction:column;padding:1rem;gap:10px}
+.builder-top{display:flex;gap:8px;flex-wrap:wrap}
+.lvl-btn{font-family:var(--mono);font-size:.7rem;padding:5px 12px;border:1px solid var(--border2);border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;transition:all .18s;letter-spacing:.03em}
+.lvl-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.lvl-btn:hover:not(.active){border-color:rgba(255,255,255,.25);color:var(--text)}
+.builder-main{display:grid;grid-template-columns:152px 1fr;gap:10px;flex:1;align-items:start}
+@media(max-width:600px){.builder-main{grid-template-columns:1fr}}
+.parts-panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px}
+.parts-title{font-family:var(--mono);font-size:.65rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:8px}
+.part-chip{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border:1px solid var(--border);border-radius:8px;background:var(--surface2);cursor:pointer;margin-bottom:6px;transition:all .18s}
+.part-chip:hover{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.04)}
+.part-chip canvas{display:block}
+.part-label{font-size:.65rem;color:var(--muted);text-align:center;font-family:var(--mono)}
+.legend-panel{margin-top:8px;padding:8px;background:var(--surface2);border:1px solid var(--border);border-radius:8px}
+.legend-title{font-family:var(--mono);font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.legend-row{display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:.65rem;color:var(--muted);font-family:var(--mono)}
+.ldot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.canvas-wrap{border:1px solid var(--border2);border-radius:12px;background:#0d1117;position:relative;overflow:hidden}
+#bcanvas{display:block}
+.b-status{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;min-height:24px}
+.b-info{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:.875rem 1rem;margin-top:6px;font-size:.85rem;line-height:1.65;color:var(--text)}
+.b-info-title{font-family:var(--mono);font-size:.875rem;font-weight:700;color:var(--accent2);margin-bottom:.35rem}
+.b-hint{font-size:.75rem;color:var(--dim);border-top:1px solid var(--border);margin-top:.5rem;padding-top:.5rem;font-family:var(--mono)}
+.b-actions{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<canvas id="particles"></canvas>
+
+<!-- ══════════ HOME ══════════ -->
+<div id="home" class="screen active">
+  <div class="home-inner">
+    <div class="logo-icon">⚡</div>
+    <div class="logo-title">Circuit Quest</div>
+    <div class="logo-sub">Electronics Adventure Game</div>
+    <div class="logo-tagline">// learn · build · explore</div>
+
+    <div class="home-cards">
+      <div class="mode-card quest" onclick="openQuest()">
+        <span class="card-icon">🗺️</span>
+        <div class="card-title">Circuit Quest</div>
+        <div class="card-desc">Journey through 6 worlds mastering electronics — from basic circuits to transistors — through story-driven challenges.</div>
+        <div class="card-meta">
+          <span class="pill pill-blue">Story mode</span>
+          <span class="pill pill-gold">6 worlds</span>
+          <span class="pill pill-green">Quiz</span>
+        </div>
+        <div class="card-arrow">↗</div>
+      </div>
+      <div class="mode-card builder" onclick="openBuilder()">
+        <span class="card-icon">🔬</span>
+        <div class="card-title">Circuit Builder</div>
+        <div class="card-desc">Drag and wire real components on a virtual breadboard. Build 5 progressive circuits and see them light up!</div>
+        <div class="card-meta">
+          <span class="pill pill-cyan">Interactive</span>
+          <span class="pill pill-gold">5 levels</span>
+          <span class="pill pill-green">Hands-on</span>
+        </div>
+        <div class="card-arrow">↗</div>
+      </div>
+    </div>
+
+    <div class="home-stats">
+      <div class="stat-chip"><div class="stat-num" id="h-xp">0</div><div class="stat-lbl">Total XP</div></div>
+      <div class="stat-chip"><div class="stat-num" id="h-lvl">1</div><div class="stat-lbl">Level</div></div>
+      <div class="stat-chip"><div class="stat-num" id="h-done">0/11</div><div class="stat-lbl">Completed</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════ CIRCUIT QUEST ══════════ -->
+<div id="quest" class="screen">
+  <div class="topbar">
+    <button class="back-btn" onclick="goHome()">← Home</button>
+    <span class="game-title">⚡ CIRCUIT QUEST</span>
+    <span class="topbar-xp" id="q-xp-bar">XP: 0</span>
+    <span class="topbar-streak" id="q-streak-bar">🔥 0</span>
+    <span class="topbar-lvl" id="q-lvl-bar">LVL 1</span>
+  </div>
+  <div class="quest-inner">
+
+    <!-- World Map -->
+    <div id="q-worlds" style="display:block">
+      <div class="worlds-title">// Select a world</div>
+      <div class="world-grid" id="q-world-grid"></div>
+    </div>
+
+    <!-- Story -->
+    <div id="q-story" style="display:none">
+      <div class="story-art" id="qs-art">🏘️</div>
+      <div class="story-box" id="qs-text"></div>
+      <div class="story-btns" id="qs-btns"></div>
+    </div>
+
+    <!-- Question -->
+    <div id="q-question" style="display:none">
+      <div class="q-header">
+        <span class="badge" id="qq-badge">Easy</span>
+        <span class="q-prog" id="qq-prog">Q 1 of 5</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="qq-bar" style="width:0%"></div></div>
+      <div class="q-card">
+        <div class="q-ctx" id="qq-ctx"></div>
+        <div class="q-text" id="qq-text"></div>
+        <div id="qq-opts"></div>
+        <div id="qq-fb" style="display:none"></div>
+        <div id="qq-next" style="display:none;margin-top:12px"><button class="btn btn-primary btn-sm" onclick="qNextQuestion()">Continue →</button></div>
+      </div>
+      <div style="display:flex;gap:16px;margin-top:.75rem;font-family:var(--mono);font-size:.75rem;color:var(--dim)">
+        <span>XP: <span style="color:var(--gold)" id="ql-xp">0</span></span>
+        <span>Streak: <span style="color:var(--orange)" id="ql-str">0</span></span>
+      </div>
+    </div>
+
+    <!-- Complete -->
+    <div id="q-complete" style="display:none">
+      <div class="complete-icon" id="qc-icon">🏆</div>
+      <h2 style="font-family:var(--mono);font-size:1.4rem;margin-bottom:.5rem" id="qc-title">World complete!</h2>
+      <p style="color:var(--muted);font-size:.9rem" id="qc-msg"></p>
+      <div class="complete-stats">
+        <div class="cs-box"><div class="cs-val" id="qc-score">0%</div><div class="cs-lbl">Score</div></div>
+        <div class="cs-box"><div class="cs-val" id="qc-corr">0/5</div><div class="cs-lbl">Correct</div></div>
+        <div class="cs-box"><div class="cs-val" id="qc-xp">+0</div><div class="cs-lbl">XP Earned</div></div>
+      </div>
+      <div style="display:flex;gap:.75rem;flex-wrap:wrap;justify-content:center">
+        <button class="btn btn-primary" onclick="qShowWorlds()">World map</button>
+        <button class="btn" onclick="goHome()">Home</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════ CIRCUIT BUILDER ══════════ -->
+<div id="builder" class="screen">
+  <div class="topbar">
+    <button class="back-btn" onclick="goHome()">← Home</button>
+    <span class="game-title">🔬 CIRCUIT BUILDER</span>
+    <span class="topbar-xp" id="b-xp-bar">XP: 0</span>
+    <span class="topbar-lvl" id="b-done-bar">Done: 0/5</span>
+  </div>
+  <div class="builder-inner">
+    <div class="builder-top" id="b-levels"></div>
+    <div class="builder-main">
+      <div>
+        <div class="parts-panel">
+          <div class="parts-title">Components</div>
+          <div id="b-parts"></div>
+          <div class="legend-panel">
+            <div class="legend-title">Terminals</div>
+            <div class="legend-row"><div class="ldot" style="background:#ef4444"></div>Positive (+)</div>
+            <div class="legend-row"><div class="ldot" style="background:#555"></div>Negative (−)</div>
+            <div class="legend-row"><div class="ldot" style="background:#f97316"></div>Base / Signal</div>
+            <div class="legend-row"><div class="ldot" style="background:#10b981"></div>Collector</div>
+            <div class="legend-row"><div class="ldot" style="background:#3b82f6"></div>Emitter / A/B</div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+          <button class="btn btn-sm" onclick="bClear()">Clear board</button>
+          <button class="btn btn-primary btn-sm" onclick="bCheck()">Check circuit ✓</button>
+        </div>
+      </div>
+      <div>
+        <div class="canvas-wrap"><canvas id="bcanvas" width="490" height="320"></canvas></div>
+        <div class="b-status" id="b-status"><span class="badge badge-info">Add components to begin</span></div>
+        <div class="b-info">
+          <div class="b-info-title" id="b-info-title">Circuit Builder</div>
+          <div id="b-info-body">Click a component to add it. Drag to reposition. Click a coloured terminal dot to start a wire, then click another terminal to connect. Double-click a component to learn how it works.</div>
+          <div class="b-hint" id="b-info-hint"></div>
+        </div>
+        <div class="b-actions">
+          <span style="font-family:var(--mono);font-size:.75rem;color:var(--dim);align-self:center">XP: <span style="color:var(--gold)" id="b-xp-inline">0</span> · Done: <span style="color:var(--accent2)" id="b-done-inline">0/5</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════════
+   GLOBAL STATE
+════════════════════════════════════════════════════════ */
+const G = {
+  xp: 0, level: 1, streak: 0,
+  questDone: new Set(),
+  builderDone: new Set(),
+  currentWorld: null, qIndex: 0, correct: 0, sessionXP: 0,
+};
+
+function addXP(n){ G.xp += n; G.level = Math.floor(G.xp / 50) + 1; updateHomeStats(); }
+function updateHomeStats(){
+  document.getElementById('h-xp').textContent = G.xp;
+  document.getElementById('h-lvl').textContent = G.level;
+  document.getElementById('h-done').textContent = (G.questDone.size + G.builderDone.size) + '/11';
+}
+
+/* ════════════════════════════════════════════════════════
+   PARTICLES
+════════════════════════════════════════════════════════ */
+(function(){
+  const c = document.getElementById('particles');
+  const cx = c.getContext('2d');
+  let W, H, pts = [];
+  function resize(){ W = c.width = window.innerWidth; H = c.height = window.innerHeight; }
+  resize(); window.addEventListener('resize', resize);
+  for(let i=0;i<55;i++) pts.push({x:Math.random()*2000,y:Math.random()*1000,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,r:Math.random()*1.5+.5,a:Math.random()*.5+.1});
+  function frame(){
+    cx.clearRect(0,0,W,H);
+    pts.forEach(p=>{
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0)p.x=W; if(p.x>W)p.x=0;
+      if(p.y<0)p.y=H; if(p.y>H)p.y=0;
+      cx.beginPath();cx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      cx.fillStyle=`rgba(59,130,246,${p.a})`;cx.fill();
+    });
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+/* ════════════════════════════════════════════════════════
+   SCREEN NAVIGATION
+════════════════════════════════════════════════════════ */
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function goHome(){ showScreen('home'); updateHomeStats(); }
+function openQuest(){ showScreen('quest'); qShowWorlds(); }
+function openBuilder(){ showScreen('builder'); bLoadLevel(0); }
+
+/* ════════════════════════════════════════════════════════
+   CIRCUIT QUEST DATA
+════════════════════════════════════════════════════════ */
+const qWorlds = [
+  { id:'w1',title:'Volta Village',sub:'Basics',icon:'🏘️',diff:'easy',minXP:0,
+    story:{art:'🏘️',text:'You arrive at Volta Village — a sleepy town where the streetlights have gone dark. The mayor explains that nobody remembers how electricity works. Help restore the power grid by answering questions!',choice:'Help the village!'},
+    questions:[
+      {ctx:'The mayor asks:',q:'What is electricity?',opts:['The flow of electrons through a conductor','A type of magnetic field','The weight of a battery','Sound vibrations in a wire'],ans:0,exp:'Electricity is the flow of electrons (tiny charged particles) through a material called a conductor, like copper wire.'},
+      {ctx:'A child asks about the socket:',q:'What does a battery store?',opts:['Chemical energy converted to electrical energy','Only heat','Sound','Water'],ans:0,exp:'Batteries store chemical energy and convert it to electrical energy when connected in a circuit.'},
+      {ctx:'The electrician points at a wire:',q:'Which material conducts electricity best?',opts:['Copper','Wood','Rubber','Plastic'],ans:0,exp:'Copper has many free electrons that move easily — which is why most wires are made of it.'},
+      {ctx:'The lamppost has a broken part:',q:'What does a switch do?',opts:['Opens or closes the path for current','Stores electrical energy','Produces light by itself','Creates voltage'],ans:0,exp:'A switch controls current flow. Open = broken circuit, no current. Closed = complete circuit, current flows.'},
+      {ctx:'Finally:',q:'What is a complete circuit?',opts:['An unbroken loop from source, through components, and back','A wire with no ends','A battery without a case','Two disconnected wires'],ans:0,exp:'A complete circuit is an unbroken path allowing current to flow from the source, through all components, and back.'},
+    ]
+  },
+  { id:'w2',title:"Ohm's Lab",sub:'Voltage & Current',icon:'🔬',diff:'easy',minXP:30,
+    story:{art:'🔬',text:"Dr. Ohm's lab notes are missing! She was studying voltage, current and resistance. Help her recover the knowledge.",choice:'Enter the lab!'},
+    questions:[
+      {ctx:'On the whiteboard:',q:'What is voltage measured in?',opts:['Volts (V)','Amperes (A)','Ohms (Ω)','Watts (W)'],ans:0,exp:'Voltage (V) is the electrical pressure that pushes electrons through a circuit.'},
+      {ctx:'A meter on the bench:',q:'What is current measured in?',opts:['Amperes (A)','Volts (V)','Ohms (Ω)','Hertz (Hz)'],ans:0,exp:'Current is measured in Amperes (A) — the number of electrons flowing past a point per second.'},
+      {ctx:'A resistor component:',q:'What does resistance do?',opts:['Opposes the flow of current','Increases voltage','Stores charge','Amplifies signals'],ans:0,exp:'Resistance (Ω) opposes current. Higher resistance → less current flows.'},
+      {ctx:"Ohm's Law on the board:",q:'V = I × R. If V = 12V and R = 4Ω, what is I?',opts:['3A','8A','16A','48A'],ans:0,exp:'I = V ÷ R = 12 ÷ 4 = 3A. This is Ohm\'s Law — the cornerstone of circuit analysis.'},
+      {ctx:'Final question:',q:'Increase resistance, same voltage — what happens to current?',opts:['Current decreases','Current increases','Stays the same','Circuit explodes'],ans:0,exp:'I = V ÷ R — as R increases, I decreases. More resistance = less current.'},
+    ]
+  },
+  { id:'w3',title:'Component Cove',sub:'Parts & Symbols',icon:'🧩',diff:'easy',minXP:70,
+    story:{art:'🧩',text:'Welcome to Component Cove! The market is full of electronic parts. Help the shopkeeper identify components and explain what they do.',choice:'Browse the market!'},
+    questions:[
+      {ctx:'The shopkeeper holds a part:',q:'What does a resistor do?',opts:['Limits current flow','Stores electrical charge','Converts AC to DC','Amplifies voltage only'],ans:0,exp:'A resistor limits current. They protect sensitive parts like LEDs from getting too much current.'},
+      {ctx:'On the shelf:',q:'What does a capacitor do?',opts:['Stores and releases electrical charge','Amplifies current permanently','Only blocks DC','Produces light'],ans:0,exp:'Capacitors store electrical charge and release it quickly. Used in filters, timers, and power supplies.'},
+      {ctx:'A colourful component:',q:'What does LED stand for?',opts:['Light Emitting Diode','Large Electrical Device','Low Energy Display','Linear Energy Driver'],ans:0,exp:'LED = Light Emitting Diode. It emits light when current flows in the correct direction — very efficiently.'},
+      {ctx:'An arrow-symbol component:',q:'What does a diode do?',opts:['Allows current in one direction only','Stores charge like a battery','Acts as a switch always','Measures voltage'],ans:0,exp:'A diode only lets current flow one way (anode → cathode). It is the basis for LEDs and rectifier circuits.'},
+      {ctx:'Advanced section:',q:'What does a transistor do?',opts:['Acts as a switch or amplifier controlled by a small signal','Only stores power','Only emits light','Measures resistance'],ans:0,exp:'A transistor can switch (on/off) or amplify (boost a signal). It is the fundamental building block of all modern electronics!'},
+    ]
+  },
+  { id:'w4',title:'Series City',sub:'Series circuits',icon:'🔗',diff:'medium',minXP:130,
+    story:{art:'🔗',text:'Welcome to Series City — everything is one long chain! The city engineer needs your help understanding series circuits before he can fix the power grid.',choice:'Help the engineer!'},
+    questions:[
+      {ctx:'The engineer draws a diagram:',q:'In a series circuit, how does current flow?',opts:['Same through every component','Different through each one','Splits at each component','Only in one component'],ans:0,exp:'Series has one path — so the same current flows through every component in the loop.'},
+      {ctx:'Three resistors in series:',q:'Three 2Ω resistors in series — total resistance?',opts:['6Ω','2Ω','4Ω','12Ω'],ans:0,exp:'Series resistances add up: 2 + 2 + 2 = 6Ω.'},
+      {ctx:'One bulb goes out:',q:'One bulb breaks in a series circuit — what happens?',opts:['All bulbs go out','Only that bulb goes out','Others get brighter','Nothing changes'],ans:0,exp:'Series has one path — break it anywhere and everything stops. Like old Christmas lights!'},
+      {ctx:'Measuring voltage:',q:'How is voltage shared in series?',opts:['Splits across each component','Each gets full voltage','Voltage multiplies','Voltage is zero everywhere'],ans:0,exp:'Voltage divides across series components. Each one "uses up" some — they must sum to supply voltage.'},
+      {ctx:'Calculation:',q:'Resistors 3Ω and 6Ω in series, 9V battery — current?',opts:['1A','3A','9A','0.5A'],ans:0,exp:'R_total = 3 + 6 = 9Ω. I = V ÷ R = 9 ÷ 9 = 1A. Same through both.'},
+    ]
+  },
+  { id:'w5',title:'Parallel Port',sub:'Parallel circuits',icon:'🔀',diff:'hard',minXP:200,
+    story:{art:'🔀',text:'Parallel Port — where circuits branch in multiple directions! The captain needs an expert who understands parallel behaviour before he can open the port.',choice:'Report for duty!'},
+    questions:[
+      {ctx:'The captain sketches a circuit:',q:'Voltage distribution in parallel?',opts:['Each branch gets full supply voltage','Voltage splits across branches','Voltage is zero in branches','Each branch gets less'],ans:0,exp:'In parallel, every branch connects directly to the supply — so each gets full voltage. This is why home appliances all get 230V.'},
+      {ctx:'Multiple paths:',q:'Total current vs branch currents in parallel?',opts:['Total = sum of all branch currents','Total = average','Total = smallest branch','All branches same'],ans:0,exp:'Current splits between branches, then recombines. Total = sum of all branch currents.'},
+      {ctx:'Three 10Ω in parallel:',q:'Three 10Ω resistors in parallel — total resistance?',opts:['~3.3Ω','30Ω','10Ω','0Ω'],ans:0,exp:'Parallel adds more paths → lower total resistance. For equal resistors: R ÷ N = 10 ÷ 3 ≈ 3.3Ω.'},
+      {ctx:'A branch fails:',q:'One parallel branch breaks — others?',opts:['Only that branch stops','All stop','All get dimmer','Nothing changes'],ans:0,exp:'Each parallel branch is independent — breaking one does not affect others. This is why home lights work independently!'},
+      {ctx:'Advanced:',q:'4Ω and 12Ω in parallel — total resistance?',opts:['3Ω','8Ω','16Ω','6Ω'],ans:0,exp:'1/R = 1/4 + 1/12 = 4/12. R = 3Ω. Parallel total is always less than the smallest resistor.'},
+    ]
+  },
+  { id:'w6',title:'Signal Summit',sub:'AC, DC & Power',icon:'📡',diff:'hard',minXP:280,
+    story:{art:'📡',text:'Signal Summit — the highest point in Circuit Quest! The chief engineer needs an expert in AC vs DC power and advanced circuit theory. This is the final test!',choice:'Accept the challenge!'},
+    questions:[
+      {ctx:'Two types of power:',q:'Key difference between AC and DC?',opts:['AC reverses direction periodically; DC flows one way','AC is always stronger','DC used in homes; AC in batteries','AC has no frequency'],ans:0,exp:'DC flows in one direction (batteries). AC constantly reverses at a frequency (50Hz in India/Europe, 60Hz in USA). AC is used in homes because it transmits over long distances efficiently.'},
+      {ctx:'Power calculation:',q:'Electrical power in Watts equals:',opts:['Voltage × Current (P = V × I)','Voltage + Current','Voltage ÷ Resistance²','Current × Resistance only'],ans:0,exp:'P = V × I. A 12V device drawing 2A consumes 24W. Also: P = I²R or P = V²/R.'},
+      {ctx:'A transformer on the bench:',q:'What does a transformer do?',opts:['Steps AC voltage up or down','Converts AC to DC','Stores large energy','Amplifies current only'],ans:0,exp:'Transformers use electromagnetic induction to change AC voltage. The grid transmits at high voltage, then transformers step it down safely for homes.'},
+      {ctx:'Oscilloscope screen:',q:'What does frequency mean for AC?',opts:['Cycles per second, measured in Hz','The peak voltage','The direction of current','The resistance'],ans:0,exp:'Frequency = complete cycles per second (Hz). India\'s mains is 50Hz — current reverses 100 times per second.'},
+      {ctx:'Master question:',q:'60W bulb on 230V — current drawn?',opts:['~0.26A','~1A','~13A','~60A'],ans:0,exp:'I = P ÷ V = 60 ÷ 230 ≈ 0.26A. High voltage does the heavy lifting — current stays low.'},
+    ]
+  },
+];
+
+/* ════════════════════════════════════════════════════════
+   CIRCUIT QUEST LOGIC
+════════════════════════════════════════════════════════ */
+function qShowWorlds(){
+  ['q-worlds','q-story','q-question','q-complete'].forEach(id=>{
+    document.getElementById(id).style.display = id==='q-worlds'?'block':'none';
+  });
+  const grid = document.getElementById('q-world-grid');
+  grid.innerHTML = qWorlds.map(w=>{
+    const locked = G.xp < w.minXP && !G.questDone.has(w.id);
+    const done = G.questDone.has(w.id);
+    const diff = w.diff==='easy'?'badge-easy':w.diff==='medium'?'badge-med':'badge-hard';
+    const onclk = locked ? '' : "qStartWorld('" + w.id + "')";
+    return '<div class="world-card ' + (locked?'locked':'') + ' ' + (done?'done':'') + '" onclick="' + onclk + '">'
+      + '<div class="wc-icon">' + (locked?'🔒':w.icon) + '</div>'
+      + '<div class="wc-title">' + w.title + '</div>'
+      + '<div class="wc-sub">' + w.sub + '</div>'
+      + '<span class="badge ' + diff + '">' + w.diff + '</span>'
+      + (locked ? '<div style="font-size:.7rem;color:var(--dim);margin-top:.4rem;font-family:var(--mono)">' + w.minXP + ' XP needed</div>' : '')
+      + (done ? '<div style="font-size:.7rem;color:var(--green);margin-top:.4rem;font-family:var(--mono)">✓ Completed</div>' : '')
+      + '</div>';
+  }).join('');
+}
+function qStartWorld(id){
+  const w = qWorlds.find(x=>x.id===id);
+  G.currentWorld = w; G.qIndex = 0; G.correct = 0; G.sessionXP = 0;
+  document.getElementById('qs-art').textContent = w.story.art;
+  document.getElementById('qs-text').textContent = w.story.text;
+  document.getElementById('qs-btns').innerHTML =
+    `<button class="btn btn-primary" onclick="qBegin()">${w.story.choice}</button>
+     <button class="btn" onclick="qShowWorlds()">← Back</button>`;
+  ['q-worlds','q-story','q-question','q-complete'].forEach(id=>{
+    document.getElementById(id).style.display = id==='q-story'?'block':'none';
+  });
+}
+function qBegin(){
+  G.qIndex = 0;
+  ['q-worlds','q-story','q-question','q-complete'].forEach(id=>{
+    document.getElementById(id).style.display = id==='q-question'?'block':'none';
+  });
+  qShowQuestion();
+}
+let qShuffledOpts = [];
+function qShowQuestion(){
+  const w = G.currentWorld, q = w.questions[G.qIndex], total = w.questions.length;
+  const diff = w.diff==='easy'?'badge-easy':w.diff==='medium'?'badge-med':'badge-hard';
+  document.getElementById('qq-badge').textContent = w.diff;
+  document.getElementById('qq-badge').className = 'badge ' + diff;
+  document.getElementById('qq-prog').textContent = `Q ${G.qIndex+1} of ${total}`;
+  document.getElementById('qq-bar').style.width = (G.qIndex/total*100)+'%';
+  document.getElementById('qq-ctx').textContent = q.ctx;
+  document.getElementById('qq-text').textContent = q.q;
+  document.getElementById('qq-fb').style.display = 'none';
+  document.getElementById('qq-next').style.display = 'none';
+  qShuffledOpts = q.opts.map((text, i) => ({text, isCorrect: i === q.ans}));
+  for(let i = qShuffledOpts.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [qShuffledOpts[i], qShuffledOpts[j]] = [qShuffledOpts[j], qShuffledOpts[i]];
+  }
+  document.getElementById('qq-opts').innerHTML = qShuffledOpts.map((o, i) =>
+    `<button class="opt-btn" onclick="qAnswer(${i})" id="qo-${i}">${o.text}</button>`
+  ).join('');
+  qUpdateBars();
+}
+function qAnswer(i){
+  const q = G.currentWorld.questions[G.qIndex];
+  document.querySelectorAll('.opt-btn').forEach(b=>b.disabled=true);
+  const ok = qShuffledOpts[i].isCorrect;
+  document.getElementById('qo-'+i).classList.add(ok?'correct':'wrong');
+  if(!ok){
+    const corrIdx = qShuffledOpts.findIndex(o=>o.isCorrect);
+    document.getElementById('qo-'+corrIdx).classList.add('correct');
+  }
+  const fb = document.getElementById('qq-fb');
+  fb.style.display='block';
+  if(ok){
+    G.correct++; G.streak++;
+    const bonus = G.streak>=3?15:10;
+    addXP(bonus); G.sessionXP+=bonus;
+    fb.className='fb-box fb-ok';
+    const streakMsg = G.streak>=3 ? ' <span style="color:var(--gold)">🔥 Streak x'+G.streak+'! +15 XP</span>' : ' +10 XP';
+    fb.innerHTML = '<strong>Correct!</strong>' + streakMsg + '<br><span style="opacity:.85;font-size:.82rem">' + q.exp + '</span>';
+  } else {
+    G.streak=0;
+    fb.className='fb-box fb-err';
+    fb.innerHTML=`<strong>Not quite.</strong><br><span style="opacity:.85;font-size:.82rem">${q.exp}</span>`;
+  }
+  document.getElementById('qq-next').style.display='block';
+  qUpdateBars();
+}
+function qNextQuestion(){
+  G.qIndex++;
+  if(G.qIndex>=G.currentWorld.questions.length) qFinish();
+  else qShowQuestion();
+}
+function qFinish(){
+  const w = G.currentWorld;
+  if(!G.questDone.has(w.id)) G.questDone.add(w.id);
+  const pct = Math.round(G.correct/w.questions.length*100);
+  document.getElementById('qc-icon').textContent = pct>=80?'🏆':pct>=60?'⭐':'💡';
+  document.getElementById('qc-title').textContent = pct>=80?'Excellent work!':pct>=60?'Good effort!':'Keep going!';
+  document.getElementById('qc-msg').textContent = `You completed "${w.title}" — ${w.sub}`;
+  document.getElementById('qc-score').textContent = pct+'%';
+  document.getElementById('qc-corr').textContent = `${G.correct}/${w.questions.length}`;
+  document.getElementById('qc-xp').textContent = '+'+G.sessionXP;
+  ['q-worlds','q-story','q-question','q-complete'].forEach(id=>{
+    document.getElementById(id).style.display = id==='q-complete'?'flex':'none';
+  });
+}
+function qUpdateBars(){
+  document.getElementById('q-xp-bar').textContent = 'XP: '+G.xp;
+  document.getElementById('q-streak-bar').textContent = '🔥 '+G.streak;
+  document.getElementById('q-lvl-bar').textContent = 'LVL '+G.level;
+  document.getElementById('ql-xp').textContent = G.xp;
+  document.getElementById('ql-str').textContent = G.streak;
+}
+
+/* ════════════════════════════════════════════════════════
+   CIRCUIT BUILDER DATA & LOGIC
+════════════════════════════════════════════════════════ */
+const bCanvas = document.getElementById('bcanvas');
+const bCtx = bCanvas.getContext('2d');
+const BW = bCanvas.width, BH = bCanvas.height;
+
+let bPlaced=[], bWires=[], bDragging=null, bDragOX=0, bDragOY=0;
+let bWiringFrom=null, bHovPin=null, bMouseX=0, bMouseY=0;
+let bLit=new Set(), bUid=0, bLevel=0;
+
+const PIN_STYLES = {
+  pos:  {fill:'#ef4444',stroke:'#b91c1c',lbl:'+'},
+  neg:  {fill:'#4b5563',stroke:'#1f2937',lbl:'−'},
+  sig:  {fill:'#f97316',stroke:'#c2410c',lbl:'B'},
+  colc: {fill:'#10b981',stroke:'#047857',lbl:'C'},
+  emit: {fill:'#3b82f6',stroke:'#1d4ed8',lbl:'E'},
+  a:    {fill:'#3b82f6',stroke:'#1d4ed8',lbl:'A'},
+  b:    {fill:'#3b82f6',stroke:'#1d4ed8',lbl:'B'},
+};
+
+const BDEFS = {
+  battery:   {label:'Battery',   w:66,h:38,pins:[{x:0,y:19,role:'neg'},{x:66,y:19,role:'pos'}],  draw:bDrawBattery},
+  resistor:  {label:'Resistor',  w:64,h:26,pins:[{x:0,y:13,role:'a'},{x:64,y:13,role:'b'}],       draw:bDrawResistor},
+  led:       {label:'LED',       w:48,h:38,pins:[{x:0,y:19,role:'neg'},{x:48,y:19,role:'pos'}],   draw:bDrawLED},
+  bulb:      {label:'Bulb',      w:42,h:46,pins:[{x:21,y:0,role:'a'},{x:21,y:46,role:'b'}],       draw:bDrawBulb},
+  transistor:{label:'Transistor',w:56,h:54,pins:[{x:0,y:27,role:'sig'},{x:56,y:11,role:'colc'},{x:56,y:43,role:'emit'}],draw:bDrawTransistor},
+};
+
+const bCompInfo = {
+  battery:'A battery converts chemical energy to electrical energy. Red (+) terminal is positive — current flows out here. Dark (−) is negative — current returns here. Common voltages: 1.5V (AA cell), 9V, 12V (car battery).',
+  resistor:'A resistor limits current using Ohm\'s Law: I = V ÷ R. Blue terminals A & B are interchangeable — no polarity. Coloured bands on a real resistor indicate its value in Ohms (Ω). This one is 330Ω.',
+  led:'LED = Light Emitting Diode. Current must enter the red (+) anode and exit the dark (−) cathode. Connect backwards and it simply won\'t light — it won\'t break. LEDs use 90% less power than incandescent bulbs.',
+  bulb:'A bulb passes current through a tungsten filament that heats and glows. Terminals A & B are interchangeable (no polarity). Only 5% of energy becomes light — the rest is heat. That is why LEDs replaced them.',
+  transistor:'3 terminals: Base (B, orange) — control input. Collector (C, green) — main current in. Emitter (E, blue) — main current out. A tiny Base current unlocks a large Collector→Emitter current. Invented 1947; modern chips hold 50 billion of them.',
+};
+
+const bLevels = [
+  {
+    name:'1 · LED circuit',
+    goal:'Connect battery + (red) → LED + (red), and battery − (dark) → LED − (dark).',
+    parts:['battery','led'],
+    teach:{title:'The LED — Light Emitting Diode',body:'An LED is a diode — current flows only one way. Red (+) anode: current enters. Dark (−) cathode: current exits. Match + to + and − to − or it will not light up!',hint:'Red terminal → red terminal. Dark → dark.'},
+    validate(pl,ws){
+      const bat=pl.find(c=>c.type==='battery'),led=pl.find(c=>c.type==='led');
+      if(!bat||!led) return {ok:false,msg:'Place a battery and an LED on the board.'};
+      function lk(ai,ap,bi,bp){return ws.some(w=>(w.fc===ai&&w.fp===ap&&w.tc===bi&&w.tp===bp)||(w.tc===ai&&w.tp===ap&&w.fc===bi&&w.fp===bp));}
+      const pos=lk(bat.id,1,led.id,1),neg=lk(bat.id,0,led.id,0);
+      if(pos&&neg) return {ok:true,msg:'Circuit complete! Battery drives current through the LED — it glows!'};
+      if(pos) return {ok:false,msg:'Positive connected! Now connect the negative (dark) terminals.'};
+      if(neg) return {ok:false,msg:'Negative connected! Now connect the positive (red) terminals.'};
+      return {ok:false,msg:'Connect matching terminals: + to + and − to −.'};
+    }
+  },
+  {
+    name:'2 · Resistor + LED',
+    goal:'battery + → Resistor A → Resistor B → LED + → LED − → battery −',
+    parts:['battery','resistor','led'],
+    teach:{title:'Resistors protect LEDs',body:'Without a resistor, too much current burns out the LED. 330Ω limits current: I = 9 ÷ 330 ≈ 27mA — just right. Resistor terminals A & B (blue) are interchangeable.',hint:'Path: battery+ → resistor → LED+ → LED− → battery−'},
+    validate(pl,ws){
+      const bat=pl.find(c=>c.type==='battery'),res=pl.find(c=>c.type==='resistor'),led=pl.find(c=>c.type==='led');
+      if(!bat||!res||!led) return {ok:false,msg:'Need battery, resistor and LED.'};
+      function lk(ai,ap,bi,bp){return ws.some(w=>(w.fc===ai&&w.fp===ap&&w.tc===bi&&w.tp===bp)||(w.tc===ai&&w.tp===ap&&w.fc===bi&&w.fp===bp));}
+      const ok1=lk(bat.id,1,res.id,0)||lk(bat.id,1,res.id,1);
+      const ok2=lk(res.id,0,led.id,1)||lk(res.id,1,led.id,1);
+      const ok3=lk(led.id,0,bat.id,0);
+      const c=[ok1,ok2,ok3].filter(Boolean).length;
+      if(ok1&&ok2&&ok3) return {ok:true,msg:'Perfect! Resistor limits current — LED glows safely.'};
+      return {ok:false,msg:`${c}/3 connections correct. Follow: battery+ → resistor → LED+ → LED− → battery−`};
+    }
+  },
+  {
+    name:'3 · Series bulbs',
+    goal:'Chain: battery + → bulb 1 A → bulb 1 B → bulb 2 A → bulb 2 B → battery −',
+    parts:['battery','bulb','bulb'],
+    teach:{title:'Series circuits',body:'Components share one path. Same current through all. Voltage splits between them — each bulb gets half and glows dimmer. One bulb fails → whole circuit stops.',hint:'Connect bulbs end-to-end between battery terminals.'},
+    validate(pl,ws){
+      const bat=pl.find(c=>c.type==='battery'),bs=pl.filter(c=>c.type==='bulb');
+      if(!bat||bs.length<2) return {ok:false,msg:'Need 1 battery and 2 bulbs.'};
+      function lk(ai,ap,bi,bp){return ws.some(w=>(w.fc===ai&&w.fp===ap&&w.tc===bi&&w.tp===bp)||(w.tc===ai&&w.tp===ap&&w.fc===bi&&w.fp===bp));}
+      const b1=bs[0],b2=bs[1];
+      if((lk(bat.id,1,b1.id,0)&&lk(b1.id,1,b2.id,0)&&lk(b2.id,1,bat.id,0))||(lk(bat.id,1,b2.id,0)&&lk(b2.id,1,b1.id,0)&&lk(b1.id,1,bat.id,0)))
+        return {ok:true,msg:'Series circuit! Both bulbs dim — sharing the voltage. One failing stops both.'};
+      return {ok:false,msg:'Connect bulbs end-to-end: battery+ → bulb A → bulb B → next bulb A → bulb B → battery−'};
+    }
+  },
+  {
+    name:'4 · Parallel circuit',
+    goal:'Both bulb A terminals → battery +. Both bulb B terminals → battery −',
+    parts:['battery','bulb','bulb'],
+    teach:{title:'Parallel circuits',body:'Each branch connects directly to the supply — full voltage to every bulb, full brightness. One fails → the other keeps going. How your home wiring works!',hint:'Both bulb tops to battery+. Both bulb bottoms to battery−.'},
+    validate(pl,ws){
+      const bat=pl.find(c=>c.type==='battery'),bs=pl.filter(c=>c.type==='bulb');
+      if(!bat||bs.length<2) return {ok:false,msg:'Need 1 battery and 2 bulbs.'};
+      function lk(ai,ap,bi,bp){return ws.some(w=>(w.fc===ai&&w.fp===ap&&w.tc===bi&&w.tp===bp)||(w.tc===ai&&w.tp===ap&&w.fc===bi&&w.fp===bp));}
+      const p=[lk(bat.id,1,bs[0].id,0),lk(bs[0].id,1,bat.id,0),lk(bat.id,1,bs[1].id,0),lk(bs[1].id,1,bat.id,0)];
+      if(p.every(Boolean)) return {ok:true,msg:'Parallel circuit! Both bulbs full brightness — independent paths!'};
+      return {ok:false,msg:`${p.filter(Boolean).length}/4 connections. Each bulb needs its own path to battery+ and battery−.`};
+    }
+  },
+  {
+    name:'5 · Transistor switch',
+    goal:'(1) battery+ → resistor → Base(orange). (2) battery+ → LED+ → LED− → Collector(green). (3) Emitter(blue) → battery−',
+    parts:['battery','resistor','led','transistor'],
+    teach:{title:'Transistor — the switch of everything',body:'Base (orange) = control input. Collector (green) = main current in. Emitter (blue) = main current out. Tiny Base current unlocks large Collector→Emitter current. Billions of these switch per second inside your phone!',hint:'Two paths: (1) battery+→resistor→Base. (2) battery+→LED→Collector. Emitter→battery−'},
+    validate(pl,ws){
+      const bat=pl.find(c=>c.type==='battery'),res=pl.find(c=>c.type==='resistor'),led=pl.find(c=>c.type==='led'),tr=pl.find(c=>c.type==='transistor');
+      if(!bat||!res||!led||!tr) return {ok:false,msg:'Need battery, resistor, LED and transistor.'};
+      function lk(ai,ap,bi,bp){return ws.some(w=>(w.fc===ai&&w.fp===ap&&w.tc===bi&&w.tp===bp)||(w.tc===ai&&w.tp===ap&&w.fc===bi&&w.fp===bp));}
+      const base=(lk(bat.id,1,res.id,0)||lk(bat.id,1,res.id,1))&&(lk(res.id,0,tr.id,0)||lk(res.id,1,tr.id,0));
+      const main=lk(bat.id,1,led.id,1)&&lk(led.id,0,tr.id,1);
+      const emit=lk(tr.id,2,bat.id,0);
+      const c=[base,main,emit].filter(Boolean).length;
+      if(base&&main&&emit) return {ok:true,msg:'Transistor switch complete! Base signal controls the LED. This is how digital logic works!'};
+      return {ok:false,msg:`${c}/3 sub-circuits correct.`};
+    }
+  }
+];
+
+function bNewId(){return ++bUid;}
+function bPinPos(comp,pi){const p=BDEFS[comp.type].pins[pi];return{x:comp.x+p.x,y:comp.y+p.y};}
+function bGetPin(mx,my){for(let c of bPlaced){const ps=BDEFS[c.type].pins;for(let i=0;i<ps.length;i++){const p=bPinPos(c,i);if(Math.hypot(mx-p.x,my-p.y)<11)return{comp:c,pin:i};}}return null;}
+function bGetComp(mx,my){for(let i=bPlaced.length-1;i>=0;i--){const c=bPlaced[i],d=BDEFS[c.type];if(mx>=c.x-4&&mx<=c.x+d.w+4&&my>=c.y-4&&my<=c.y+d.h+4)return c;}return null;}
+
+function bDrawPin(px,py,role,hov,active){
+  const s=PIN_STYLES[role]||PIN_STYLES.a;
+  bCtx.beginPath();bCtx.arc(px,py,hov||active?7:5,0,Math.PI*2);
+  bCtx.fillStyle=active?'#60a5fa':s.fill;bCtx.fill();
+  bCtx.strokeStyle=active?'#2563eb':s.stroke;bCtx.lineWidth=1.5;bCtx.stroke();
+  bCtx.fillStyle='#fff';bCtx.font='bold 8px monospace';
+  bCtx.textAlign='center';bCtx.textBaseline='middle';
+  bCtx.fillText(s.lbl,px,py);bCtx.textAlign='left';bCtx.textBaseline='alphabetic';
+}
+function bDrawBattery(cx,x,y,w,h,active){
+  cx.strokeStyle=active?'#60a5fa':'#6b7280';cx.lineWidth=2;
+  cx.beginPath();cx.moveTo(x,y+h/2);cx.lineTo(x+14,y+h/2);cx.stroke();
+  cx.beginPath();cx.moveTo(x+w-14,y+h/2);cx.lineTo(x+w,y+h/2);cx.stroke();
+  for(let i=0;i<3;i++){const bx=x+14+i*14;cx.beginPath();cx.moveTo(bx,y+5);cx.lineTo(bx,y+h-5);cx.lineWidth=i%2===0?5:2;cx.stroke();}
+  cx.fillStyle='#94a3b8';cx.font='9px monospace';cx.textAlign='center';cx.fillText('9V',x+w/2,y+h+12);cx.textAlign='left';
+}
+function bDrawResistor(cx,x,y,w,h,active){
+  cx.strokeStyle=active?'#60a5fa':'#6b7280';cx.lineWidth=2;
+  cx.beginPath();cx.moveTo(x,y+h/2);cx.lineTo(x+12,y+h/2);cx.stroke();
+  cx.beginPath();cx.moveTo(x+w-12,y+h/2);cx.lineTo(x+w,y+h/2);cx.stroke();
+  cx.strokeRect(x+12,y+3,w-24,h-6);
+  ['#ef4444','#f97316','#10b981','#6b7280'].forEach((c,i)=>{cx.fillStyle=c;cx.fillRect(x+17+i*9,y+3,6,h-6);});
+  cx.fillStyle='#94a3b8';cx.font='9px monospace';cx.textAlign='center';cx.fillText('330Ω',x+w/2,y+h+12);cx.textAlign='left';
+}
+function bDrawLED(cx,x,y,w,h,active,lit){
+  cx.strokeStyle=active?'#60a5fa':'#6b7280';cx.lineWidth=2;
+  cx.beginPath();cx.moveTo(x,y+h/2);cx.lineTo(x+10,y+h/2);cx.stroke();
+  cx.beginPath();cx.moveTo(x+w-10,y+h/2);cx.lineTo(x+w,y+h/2);cx.stroke();
+  cx.beginPath();cx.moveTo(x+10,y+6);cx.lineTo(x+10,y+h-6);cx.lineTo(x+w-10,y+h/2);cx.closePath();
+  cx.fillStyle=lit?'#4ade80':'#374151';cx.fill();cx.stroke();
+  cx.beginPath();cx.moveTo(x+w-10,y+6);cx.lineTo(x+w-10,y+h-6);cx.stroke();
+  if(lit){cx.strokeStyle='#86efac';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(x+w-4,y+2);cx.lineTo(x+w+3,y-5);cx.stroke();cx.beginPath();cx.moveTo(x+w+1,y+5);cx.lineTo(x+w+7,y-2);cx.stroke();}
+}
+function bDrawBulb(cx,x,y,w,h,active,lit){
+  cx.strokeStyle=active?'#60a5fa':'#6b7280';cx.lineWidth=2;
+  cx.beginPath();cx.moveTo(x+w/2,y);cx.lineTo(x+w/2,y+8);cx.stroke();
+  cx.beginPath();cx.moveTo(x+w/2,y+h-8);cx.lineTo(x+w/2,y+h);cx.stroke();
+  cx.beginPath();cx.arc(x+w/2,y+h/2-2,15,0,Math.PI*2);
+  cx.fillStyle=lit?'#fcd34d':'#374151';cx.fill();cx.stroke();
+  if(lit){cx.strokeStyle='#fbbf24';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(x+w/2-4,y+h/2-6);cx.lineTo(x+w/2+4,y+h/2+4);cx.moveTo(x+w/2+4,y+h/2-6);cx.lineTo(x+w/2-4,y+h/2+4);cx.stroke();}
+}
+function bDrawTransistor(cx,x,y,w,h,active,lit){
+  cx.strokeStyle=active?'#60a5fa':'#6b7280';cx.lineWidth=2;
+  cx.strokeRect(x+14,y+10,22,34);
+  if(lit){cx.fillStyle='rgba(59,130,246,0.15)';cx.fillRect(x+14,y+10,22,34);}
+  cx.beginPath();cx.moveTo(x,y+27);cx.lineTo(x+14,y+27);cx.stroke();
+  cx.beginPath();cx.moveTo(x+36,y+11);cx.lineTo(x+w,y+11);cx.stroke();
+  cx.beginPath();cx.moveTo(x+36,y+43);cx.lineTo(x+w,y+43);cx.stroke();
+  cx.beginPath();cx.moveTo(x+14,y+20);cx.lineTo(x+36,y+11);cx.stroke();
+  cx.beginPath();cx.moveTo(x+14,y+34);cx.lineTo(x+36,y+43);cx.stroke();
+  cx.beginPath();cx.moveTo(x+30,y+38);cx.lineTo(x+36,y+43);cx.lineTo(x+32,y+49);cx.stroke();
+}
+
+function bRender(){
+  bCtx.clearRect(0,0,BW,BH);
+  bCtx.strokeStyle='rgba(255,255,255,0.04)';bCtx.lineWidth=0.5;
+  for(let i=0;i<BW;i+=20){bCtx.beginPath();bCtx.moveTo(i,0);bCtx.lineTo(i,BH);bCtx.stroke();}
+  for(let j=0;j<BH;j+=20){bCtx.beginPath();bCtx.moveTo(0,j);bCtx.lineTo(BW,j);bCtx.stroke();}
+
+  for(let w of bWires){
+    const fc=bPlaced.find(c=>c.id===w.fc),tc=bPlaced.find(c=>c.id===w.tc);
+    if(!fc||!tc) continue;
+    const a=bPinPos(fc,w.fp),b=bPinPos(tc,w.tp);
+    const s=PIN_STYLES[BDEFS[fc.type].pins[w.fp].role]||PIN_STYLES.a;
+    const mx=(a.x+b.x)/2;
+    bCtx.beginPath();bCtx.moveTo(a.x,a.y);bCtx.bezierCurveTo(mx,a.y,mx,b.y,b.x,b.y);
+    bCtx.strokeStyle=bLit.has(fc.id)?'#4ade80':s.fill;bCtx.lineWidth=2.5;bCtx.stroke();
+  }
+  if(bWiringFrom){
+    const fc=bPlaced.find(c=>c.id===bWiringFrom.comp.id);
+    if(fc){const a=bPinPos(fc,bWiringFrom.pin);bCtx.beginPath();bCtx.moveTo(a.x,a.y);bCtx.lineTo(bMouseX,bMouseY);bCtx.strokeStyle='#60a5fa';bCtx.lineWidth=1.5;bCtx.setLineDash([5,4]);bCtx.stroke();bCtx.setLineDash([]);}
+  }
+  for(let comp of bPlaced){
+    const def=BDEFS[comp.type];
+    const active=bDragging&&bDragging.id===comp.id;
+    const lit=bLit.has(comp.id);
+    def.draw(bCtx,comp.x,comp.y,def.w,def.h,active,lit);
+    bCtx.fillStyle='#64748b';bCtx.font='10px monospace';bCtx.textAlign='center';
+    bCtx.fillText(def.label,comp.x+def.w/2,comp.y+def.h+12);bCtx.textAlign='left';
+    for(let i=0;i<def.pins.length;i++){
+      const pp=bPinPos(comp,i);
+      const hov=bHovPin&&bHovPin.comp.id===comp.id&&bHovPin.pin===i;
+      const inW=bWiringFrom&&bWiringFrom.comp.id===comp.id&&bWiringFrom.pin===i;
+      bDrawPin(pp.x,pp.y,def.pins[i].role,hov,inW);
+    }
+  }
+}
+
+function bLoadLevel(idx){
+  bLevel=idx; bPlaced=[];bWires=[];bWiringFrom=null;bDragging=null;bLit.clear();
+  document.querySelectorAll('.lvl-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+  const lv=bLevels[idx];
+  bBuildParts(lv.parts);
+  document.getElementById('b-info-title').textContent=lv.teach.title;
+  document.getElementById('b-info-body').textContent=lv.teach.body;
+  document.getElementById('b-info-hint').textContent=lv.teach.hint;
+  document.getElementById('b-status').innerHTML=`<span class="badge badge-info">Goal: ${lv.goal}</span>`;
+  bRender();
+}
+function bBuildParts(parts){
+  const el=document.getElementById('b-parts');
+  const counts={};parts.forEach(p=>counts[p]=(counts[p]||0)+1);
+  el.innerHTML='';
+  Object.entries(counts).forEach(([type,cnt])=>{
+    const def=BDEFS[type];
+    const div=document.createElement('div');div.className='part-chip';
+    const c2=document.createElement('canvas');c2.width=def.w+4;c2.height=def.h+4;
+    const cx2=c2.getContext('2d');
+    def.draw(cx2,2,0,def.w,def.h,false,false);
+    for(let i=0;i<def.pins.length;i++){
+      const p=def.pins[i],s=PIN_STYLES[p.role]||PIN_STYLES.a;
+      cx2.beginPath();cx2.arc(2+p.x,p.y,5,0,Math.PI*2);
+      cx2.fillStyle=s.fill;cx2.fill();cx2.strokeStyle=s.stroke;cx2.lineWidth=1.5;cx2.stroke();
+      cx2.fillStyle='#fff';cx2.font='bold 7px monospace';cx2.textAlign='center';cx2.textBaseline='middle';
+      cx2.fillText(s.lbl,2+p.x,p.y);cx2.textAlign='left';cx2.textBaseline='alphabetic';
+    }
+    div.appendChild(c2);
+    const nm=document.createElement('span');nm.className='part-label';nm.textContent=def.label+(cnt>1?' ×'+cnt:'');div.appendChild(nm);
+    div.addEventListener('click',()=>{if(bPlaced.filter(c=>c.type===type).length<cnt)bAddComp(type);});
+    el.appendChild(div);
+  });
+  const hint=document.createElement('div');hint.style.cssText='font-size:.6rem;color:var(--dim);margin-top:6px;line-height:1.5;font-family:var(--mono)';
+  hint.textContent='Click to add · Drag · Click dot to wire · Dbl-click to learn';el.appendChild(hint);
+}
+function bAddComp(type){
+  const def=BDEFS[type];
+  bPlaced.push({id:bNewId(),type,x:Math.round((60+Math.random()*340)/10)*10,y:Math.round((40+Math.random()*210)/10)*10});
+  bRender();
+}
+function bClear(){
+  bPlaced=[];bWires=[];bWiringFrom=null;bLit.clear();
+  document.getElementById('b-status').innerHTML=`<span class="badge badge-info">Goal: ${bLevels[bLevel].goal}</span>`;
+  bRender();
+}
+function bCheck(){
+  const result=bLevels[bLevel].validate(bPlaced,bWires);
+  bLit.clear();
+  if(result.ok){
+    bPlaced.forEach(c=>bLit.add(c.id));
+    if(!G.builderDone.has(bLevel)){addXP(20);G.builderDone.add(bLevel);}
+    document.getElementById('b-status').innerHTML=`<span class="badge badge-ok">✓ ${result.msg}</span>`;
+  } else {
+    document.getElementById('b-status').innerHTML=`<span class="badge badge-warn">${result.msg}</span>`;
+  }
+  bUpdateBars(); bRender();
+}
+function bUpdateBars(){
+  document.getElementById('b-xp-bar').textContent='XP: '+G.xp;
+  document.getElementById('b-done-bar').textContent='Done: '+G.builderDone.size+'/5';
+  document.getElementById('b-xp-inline').textContent=G.xp;
+  document.getElementById('b-done-inline').textContent=G.builderDone.size+'/5';
+}
+
+bCanvas.addEventListener('mousemove',e=>{
+  const r=bCanvas.getBoundingClientRect();bMouseX=e.clientX-r.left;bMouseY=e.clientY-r.top;
+  if(bDragging){
+    bDragging.x=Math.round((bMouseX-bDragOX)/10)*10;bDragging.y=Math.round((bMouseY-bDragOY)/10)*10;
+    bDragging.x=Math.max(0,Math.min(BW-BDEFS[bDragging.type].w,bDragging.x));
+    bDragging.y=Math.max(0,Math.min(BH-BDEFS[bDragging.type].h-16,bDragging.y));
+  }
+  bHovPin=bGetPin(bMouseX,bMouseY);bRender();
+});
+bCanvas.addEventListener('mousedown',e=>{
+  const r=bCanvas.getBoundingClientRect();bMouseX=e.clientX-r.left;bMouseY=e.clientY-r.top;
+  if(bWiringFrom){
+    const t=bGetPin(bMouseX,bMouseY);
+    if(t&&!(t.comp.id===bWiringFrom.comp.id&&t.pin===bWiringFrom.pin)){
+      const dup=bWires.find(w=>(w.fc===bWiringFrom.comp.id&&w.fp===bWiringFrom.pin&&w.tc===t.comp.id&&w.tp===t.pin)||(w.tc===bWiringFrom.comp.id&&w.tp===bWiringFrom.pin&&w.fc===t.comp.id&&w.fp===t.pin));
+      if(!dup) bWires.push({fc:bWiringFrom.comp.id,fp:bWiringFrom.pin,tc:t.comp.id,tp:t.pin});
+      bWiringFrom=null;
+    } else bWiringFrom=null;
+    bRender();return;
+  }
+  const pin=bGetPin(bMouseX,bMouseY);
+  if(pin){bWiringFrom=pin;bRender();return;}
+  const comp=bGetComp(bMouseX,bMouseY);
+  if(comp){bDragging=comp;bDragOX=bMouseX-comp.x;bDragOY=bMouseY-comp.y;}
+});
+bCanvas.addEventListener('mouseup',()=>{bDragging=null;bRender();});
+bCanvas.addEventListener('mouseleave',()=>{bDragging=null;bWiringFrom=null;bRender();});
+bCanvas.addEventListener('dblclick',e=>{
+  const r=bCanvas.getBoundingClientRect();
+  const comp=bGetComp(e.clientX-r.left,e.clientY-r.top);
+  if(comp){
+    document.getElementById('b-info-title').textContent=BDEFS[comp.type].label+' — how it works';
+    document.getElementById('b-info-body').textContent=bCompInfo[comp.type]||'';
+    document.getElementById('b-info-hint').textContent='Double-click any component to learn about it.';
+  }
+});
+bCanvas.addEventListener('touchstart',e=>{
+  e.preventDefault();const r=bCanvas.getBoundingClientRect(),t=e.touches[0];
+  bMouseX=t.clientX-r.left;bMouseY=t.clientY-r.top;
+  if(bWiringFrom){const tg=bGetPin(bMouseX,bMouseY);if(tg&&!(tg.comp.id===bWiringFrom.comp.id&&tg.pin===bWiringFrom.pin))bWires.push({fc:bWiringFrom.comp.id,fp:bWiringFrom.pin,tc:tg.comp.id,tp:tg.pin});bWiringFrom=null;bRender();return;}
+  const pin=bGetPin(bMouseX,bMouseY);if(pin){bWiringFrom=pin;bRender();return;}
+  const comp=bGetComp(bMouseX,bMouseY);if(comp){bDragging=comp;bDragOX=bMouseX-comp.x;bDragOY=bMouseY-comp.y;}
+},{passive:false});
+bCanvas.addEventListener('touchmove',e=>{
+  e.preventDefault();const r=bCanvas.getBoundingClientRect(),t=e.touches[0];
+  bMouseX=t.clientX-r.left;bMouseY=t.clientY-r.top;
+  if(bDragging){bDragging.x=Math.round((bMouseX-bDragOX)/10)*10;bDragging.y=Math.round((bMouseY-bDragOY)/10)*10;bDragging.x=Math.max(0,Math.min(BW-BDEFS[bDragging.type].w,bDragging.x));bDragging.y=Math.max(0,Math.min(BH-BDEFS[bDragging.type].h-16,bDragging.y));}
+  bRender();
+},{passive:false});
+bCanvas.addEventListener('touchend',()=>{bDragging=null;bRender();});
+
+/* Build builder level buttons */
+(function(){
+  const el=document.getElementById('b-levels');
+  bLevels.forEach((lv,i)=>{
+    const b=document.createElement('button');b.className='lvl-btn'+(i===0?' active':'');
+    b.textContent=lv.name;b.onclick=()=>bLoadLevel(i);el.appendChild(b);
+  });
+})();
+</script>
+</body>
+</html>
